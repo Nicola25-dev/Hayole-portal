@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hayole Academy Portal</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <div class="header-content">
+            <h1>HAYOLE ACADEMY</h1>
+            <nav>
+                <button onclick="showSection('login-section')">Login</button>
+                <button onclick="showSection('register-section')">Register</button>
+                <button id="admin-nav-btn" onclick="accessAdmin()">Teacher Panel</button>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section id="register-section" class="container">
+            <h2>Student Registration</h2>
+            <div class="input-group">
+                <input type="text" id="regName" placeholder="Full Name">
+                <input type="password" id="regPass" placeholder="Create Password">
+                <button class="btn-primary" onclick="registerStudent()">Register Now</button>
+            </div>
+        </section>
+
+        <section id="login-section" class="container" style="display:none;">
+            <h2>Student Login</h2>
+            <div class="input-group">
+                <input type="text" id="loginId" placeholder="Student ID (e.g. 2026001)">
+                <input type="password" id="loginPass" placeholder="Password">
+                <button class="btn-primary" onclick="attemptLogin()">Enter Portal</button>
+            </div>
+        </section>
+
+        <section id="admin-section" class="container" style="display:none;">
+            <h2 style="color: #d9534f;">Teacher: Academic Entry</h2>
+            <div class="admin-controls">
+                <input type="text" id="searchId" placeholder="Enter Student ID to Edit">
+                
+                <div class="photo-upload-box">
+                    <label>Student Profile Photo:</label>
+                    <input type="file" id="photoUpload" accept="image/*">
+                </div>
+
+                <div id="subject-inputs" class="grid-inputs">
+                    </div>
+                <button class="btn-primary" onclick="saveMarks()">Save Official Records</button>
+            </div>
+        </section>
+
+        <section id="dashboard-section" class="container" style="display:none;">
+            <div id="id-card-wrapper">
+                <div class="student-id-card">
+                    <div class="id-top">
+                        <h3>HAYOLE ACADEMY</h3>
+                        <span class="id-type">OFFICIAL STUDENT ID</span>
+                    </div>
+                    <div class="id-body">
+                        <img src="student-default.png" id="student-photo-display" class="id-photo" alt="Student">
+                        <div class="id-details">
+                            <h2 id="disp-name">Student Name</h2>
+                            <p><strong>ID:</strong> <span id="disp-id"></span></p>
+                            <p><strong>ISSUE DATE:</strong> 2026</p>
+                        </div>
+                    </div>
+                    <div class="id-footer">
+                        <canvas id="qr-code"></canvas>
+                        <p class="id-verify">Scan for Instant Mobile Login</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="report-area">
+                <h3>Academic Performance</h3>
+                <table class="marks-table">
+                    <thead>
+                        <tr><th>Subject</th><th>Mark</th></tr>
+                    </thead>
+                    <tbody id="marks-body">
+                        </tbody>
+                </table>
+                <div class="avg-box">GPA AVERAGE: <span id="disp-avg">0</span>%</div>
+            </div><div class="dashboard-actions">
+                <button class="btn-print" onclick="window.print()">Print Physical ID</button>
+                <button class="btn-logout" onclick="location.reload()">Logout</button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+    // 1. DATA CONFIG
+    var subjects = ["Maths", "English", "Physics", "Chemistry", "Biology", "Civics", "History", "Geography", "Economics", "IT", "H.P.E.", "Health"];
+
+    // 2. INITIALIZE ADMIN INPUTS (Wait for page load)
+    window.addEventListener('DOMContentLoaded', function() {
+        var inputArea = document.getElementById('subject-inputs');
+        if (inputArea) {
+            subjects.forEach(function(sub) {
+                var div = document.createElement('div');
+                div.className = 'mark-group';
+                div.innerHTML = '<label>' + sub + '</label><input type="number" id="mark-' + sub + '" max="100" placeholder="0">';
+                inputArea.appendChild(div);
+            });
+        }
+        
+        // QR AUTO-LOGIN DETECTOR
+        var params = new URLSearchParams(window.location.search);
+        var qrid = params.get('id');
+        var qrpass = params.get('pass');
+        if (qrid && qrpass) {
+            document.getElementById('loginId').value = qrid;
+            document.getElementById('loginPass').value = qrpass;
+            attemptLogin();
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+    });
+
+    // 3. NAVIGATION & SECURITY
+    function showSection(id) {
+        var sections = document.querySelectorAll('section');
+        for (var i = 0; i < sections.length; i++) {
+            sections[i].style.display = 'none';
+        }
+        document.getElementById(id).style.display = 'block';
+        
+        var adminBtn = document.getElementById('admin-nav-btn');
+        if (id === 'dashboard-section') {
+            adminBtn.style.display = 'none';
+        } else {
+            adminBtn.style.display = 'block';
+        }
+    }
+
+    function accessAdmin() {
+        var pass = prompt("Enter Teacher Security Code:");
+        if (pass === "HAYOLE") { 
+            showSection('admin-section');
+        } else {
+            alert("Unauthorized Access!");
+        }
+    }
+
+    // 4. REGISTRATION
+    function registerStudent() {
+        var name = document.getElementById('regName').value;
+        var pass = document.getElementById('regPass').value;
+        if (!name || !pass) {
+            alert("Please fill all fields!");
+            return;
+        }
+
+        var lastId = localStorage.getItem('idCounter') || "2026000";
+        var newId = parseInt(lastId) + 1;
+        
+        var student = { name: name, pass: pass, marks: {}, photo: null };
+        localStorage.setItem(newId.toString(), JSON.stringify(student));
+        localStorage.setItem('idCounter', newId.toString());
+
+        alert("Registration Successful! Your ID is: " + newId);
+        showSection('login-section');
+    }
+
+    // 5. TEACHER SAVE
+    function saveMarks() {
+        var id = document.getElementById('searchId').value;
+        var data = localStorage.getItem(id);
+        if (!data) {
+            alert("Student ID not found!");
+            return;
+        }
+
+        var student = JSON.parse(data);
+        var fileInput = document.getElementById('photoUpload');
+        var file = fileInput.files[0];
+
+        if (file) {
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                student.photo = e.target.result;
+                finalizeSave(id, student);
+            };
+            reader.readAsDataURL(file);
+        } else {
+            finalizeSave(id, student);
+        }
+    }
+
+    function finalizeSave(id, student) {
+        subjects.forEach(function(sub) {
+            var val = document.getElementById('mark-' + sub).value;
+            student.marks[sub] = val || "0";
+        });
+        localStorage.setItem(id, JSON.stringify(student));
+        alert("Official Records Updated!");
+    }
+
+    // 6. LOGIN & DASHBOARD
+    function attemptLogin() {
+        var id = document.getElementById('loginId').value;
+        var pass = document.getElementById('loginPass').value;
+        var data = localStorage.getItem(id);
+        if (data) {
+            var student = JSON.parse(data);
+            if (student.pass === pass) {
+                showSection('dashboard-section');
+                document.getElementById('disp-name').innerText = student.name;
+                document.getElementById('disp-id').innerText = id;
+                document.getElementById('student-photo-display').src = student.photo || 'student-default.png';
+
+                new QRious({
+                    element: document.getElementById('qr-code'),
+                    value: window.location.href.split('?')[0] + "?id=" + id + "&pass=" + pass,
+                    size: 200,
+                    foreground: '#002b5c'
+                });
+
+                var tableHtml = "";
+                var total = 0;
+                subjects.forEach(function(sub) {
+                    var m = student.marks[sub] || "0";
+                    tableHtml += "<tr><td>" + sub + "</td><td>" + m + "</td></tr>";
+                    total += parseFloat(m);
+                });
+                document.getElementById('marks-body').innerHTML = tableHtml;
+                document.getElementById('disp-avg').innerText = (total / subjects.length).toFixed(1);
+
+            } else { alert("Wrong Password!"); }
+        } else { alert("Student ID not found!"); }
+    }
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
+    }
+</script>
+</body>
+</html>

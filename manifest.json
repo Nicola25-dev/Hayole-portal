@@ -1,0 +1,9 @@
+{
+  "name": "Hayole Academy",
+  "short_name": "Hayole",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#002b5c",
+  "theme_color": "#002b5c",
+  "icons": [{ "src": "logo.png", "sizes": "512x512", "type": "image/png" }]
+}
